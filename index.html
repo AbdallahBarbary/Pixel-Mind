@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PixelMind Lab | Cinematic AI Image Generator</title>
+  <meta name="description" content="PixelMind Lab is a cinematic mock AI image generator with quota tracking, prompt styles, gallery history, and download tools." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --black: #000;
+      --void: #050507;
+      --panel: rgba(255, 255, 255, 0.018);
+      --white: #fff;
+      --muted: rgba(255, 255, 255, 0.72);
+      --faint: rgba(255, 255, 255, 0.12);
+      --violet: #a855f7;
+      --violet-deep: #7c3aed;
+      --cyan: #06b6d4;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --heading: "Instrument Serif", Georgia, serif;
+      --body: "Barlow", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: #000;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--white);
+      background: #000;
+      font-family: var(--body);
+      overflow-x: hidden;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    button,
+    textarea,
+    select,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    ::selection {
+      background: rgba(168, 85, 247, 0.45);
+    }
+
+    .page-shell {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(168, 85, 247, 0.18), transparent 32%),
+        radial-gradient(circle at 84% 28%, rgba(6, 182, 212, 0.14), transparent 34%),
+        #000;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .grain {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      opacity: 0.055;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: radial-gradient(circle at 50% 30%, #000 0%, transparent 78%);
+    }
+
+    #particleCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .video-field {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .fade-video {
+      position: absolute;
+      object-fit: cover;
+      opacity: 0;
+      will-change: opacity;
+      pointer-events: none;
+    }
+
+    .hero-video {
+      left: 50%;
+      top: 0;
+      width: 120%;
+      height: 120%;
+      transform: translateX(-50%);
+      object-position: top center;
+    }
+
+    .full-video {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-position: center;
+    }
+
+    .liquid-glass,
+    .liquid-glass-strong {
+      background: rgba(255,255,255,0.01);
+      background-blend-mode: luminosity;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: none;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .liquid-glass::before,
+    .liquid-glass-strong::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.45) 0%,
+        rgba(255,255,255,0.15) 20%,
+        rgba(255,255,255,0) 40%,
+        rgba(255,255,255,0) 60%,
+        rgba(255,255,255,0.15) 80%,
+        rgba(255,255,255,0.45) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .liquid-glass-strong {
+      backdrop-filter: blur(50px);
+      -webkit-backdrop-filter: blur(50px);
+      box-shadow: 4px 4px 4px rgba(0,0,0,0.05), inset 0 1px 1px rgba(255,255,255,0.15);
+    }
+
+    .liquid-glass-strong::before {
+      background: linear-gradient(180deg,
+        rgba(255,255,255,0.5) 0%,
+        rgba(255,255,255,0.2) 20%,
+        rgba(255,255,255,0) 40%,
+        rgba(255,255,255,0) 60%,
+        rgba(255,255,255,0.2) 80%,
+        rgba(255,255,255,0.5) 100%);
+    }
+
+    .intro {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: grid;
+      place-items: center;
+      background: #0a0a0f;
+      transform: translateY(0);
+      transition: transform 1000ms var(--ease);
+      overflow: hidden;
+    }
+
+    .intro::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 60%, rgba(168, 85, 247, 0.22), transparent 35%),
+        radial-gradient(circle at 38% 45%, rgba(6, 182, 212, 0.12), transparent 30%);
+      pointer-events: none;
+    }
+
+    .intro.hidden {
+      transform: translateY(-105%);
+    }
+
+    .intro-copy {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .intro-title {
+      margin: 0;
+      font-family: var(--heading);
+      font-style: italic;
+      font-size: clamp(4rem, 13vw, 10rem);
+      line-height: 0.78;
+      letter-spacing: -0.055em;
+      text-shadow: 0 0 42px rgba(168, 85, 247, 0.22);
+    }
+
+    .intro-title span {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(28px);
+      animation: typeLetter 700ms var(--ease) forwards;
+    }
+
+    .intro-tagline {
+      margin: 22px 0 0;
+      color: rgba(255,255,255,0.82);
+      font-size: clamp(1rem, 2vw, 1.3rem);
+      font-weight: 300;
+      letter-spacing: 0.02em;
+      opacity: 0;
+      transform: translateY(12px);
+      animation: revealSoft 900ms var(--ease) 1350ms forwards;
+    }
+
+    .intro-progress {
+      position: absolute;
+      left: 50%;
+      bottom: 42px;
+      width: min(520px, calc(100vw - 48px));
+      height: 2px;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+      border-radius: 9999px;
+      z-index: 2;
+    }
+
+    .intro-progress span {
+      display: block;
+      width: 100%;
+      height: 100%;
+      transform: translateX(-101%);
+      background: linear-gradient(90deg, var(--violet), var(--cyan));
+      box-shadow: 0 0 28px rgba(6, 182, 212, 0.55);
+      animation: fillProgress 2500ms var(--ease) forwards;
+    }
+
+    .skip-intro {
+      position: absolute;
+      right: 26px;
+      bottom: 24px;
+      z-index: 3;
+      color: rgba(255,255,255,0.68);
+      background: transparent;
+      border: 0;
+      font-size: 0.9rem;
+      letter-spacing: 0.03em;
+      transition: color 420ms var(--ease), transform 420ms var(--ease);
+    }
+
+    .skip-intro:hover {
+      color: white;
+      transform: translateX(4px);
+    }
+
+    .app-nav {
+      position: fixed;
+      top: 16px;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      display: grid;
+      grid-template-columns: 48px auto 48px;
+      align-items: center;
+      padding: 0 clamp(20px, 5vw, 64px);
+      pointer-events: none;
+    }
+
+    .brand-orb,
+    .nav-spacer {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-family: var(--heading);
+      font-style: italic;
+      font-size: 1.35rem;
+      pointer-events: auto;
+    }
+
+    .nav-spacer {
+      visibility: hidden;
+    }
+
+    .nav-pill {
+      justify-self: center;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px;
+      border-radius: 9999px;
+      pointer-events: auto;
+    }
+
+    .nav-pill a {
+      color: rgba(255,255,255,0.9);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      padding: 10px 14px;
+      border-radius: 9999px;
+      transition: background 500ms var(--ease), color 500ms var(--ease);
+    }
+
+    .nav-pill a:hover {
+      background: rgba(255,255,255,0.08);
+      color: white;
+    }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 9999px;
+      background: white;
+      color: black;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .section {
+      position: relative;
+      min-height: 100svh;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 96px 18px 40px;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 10;
+      width: min(1120px, 100%);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      gap: 22px;
+    }
+
+    .motion-in {
+      opacity: 0;
+      transform: translateY(20px);
+      filter: blur(10px);
+      animation: motionIn 900ms var(--ease) forwards;
+    }
+
+    .delay-1 { animation-delay: 300ms; }
+    .delay-2 { animation-delay: 520ms; }
+    .delay-3 { animation-delay: 760ms; }
+    .delay-4 { animation-delay: 980ms; }
+    .delay-5 { animation-delay: 1180ms; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px 6px 6px;
+      border-radius: 9999px;
+      color: rgba(255,255,255,0.9);
+      font-size: 0.86rem;
+      font-weight: 400;
+    }
+
+    .badge strong {
+      display: inline-flex;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      background: white;
+      color: black;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 980px;
+      font-family: var(--heading);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(4rem, 8.4vw, 7.35rem);
+      line-height: 0.86;
+      letter-spacing: -0.048em;
+      text-wrap: balance;
+      color: white;
+      text-shadow: 0 0 44px rgba(255,255,255,0.11);
+    }
+
+    .blur-word {
+      display: inline-block;
+      margin-right: 0.2em;
+      opacity: 0;
+      transform: translateY(50px);
+      filter: blur(10px);
+    }
+
+    .blur-word.active {
+      animation: blurWord 700ms var(--ease) forwards;
+    }
+
+    .hero-subcopy {
+      margin: 0;
+      max-width: 720px;
+      color: rgba(255,255,255,0.82);
+      font-size: clamp(1rem, 2vw, 1.16rem);
+      line-height: 1.35;
+      font-weight: 300;
+    }
+
+    .generator-shell {
+      width: min(920px, 100%);
+      border-radius: 34px;
+      padding: 8px;
+      background: rgba(255,255,255,0.035);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.12);
+    }
+
+    .generator-core {
+      border-radius: 28px;
+      padding: clamp(16px, 3vw, 28px);
+      display: grid;
+      gap: 16px;
+    }
+
+    .prompt-bar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      text-align: left;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 112px;
+      resize: vertical;
+      border: 0;
+      outline: none;
+      border-radius: 24px;
+      padding: 22px 22px 16px;
+      color: white;
+      background: rgba(0,0,0,0.32);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+      font-size: clamp(1.1rem, 3vw, 1.45rem);
+      line-height: 1.22;
+      font-weight: 300;
+      transition: box-shadow 600ms var(--ease), background 600ms var(--ease);
+    }
+
+    textarea:focus {
+      background: rgba(0,0,0,0.46);
+      box-shadow:
+        inset 0 0 0 1px rgba(168,85,247,0.48),
+        0 0 60px rgba(168,85,247,0.16);
+    }
+
+    textarea::placeholder {
+      color: rgba(255,255,255,0.42);
+    }
+
+    .prompt-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: rgba(255,255,255,0.62);
+      font-size: 0.83rem;
+      padding: 0 4px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .style-switcher {
+      display: inline-flex;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 9999px;
+    }
+
+    .style-option {
+      border: 0;
+      border-radius: 9999px;
+      color: rgba(255,255,255,0.72);
+      background: transparent;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 500ms var(--ease), color 500ms var(--ease), transform 500ms var(--ease);
+    }
+
+    .style-option:hover,
+    .style-option.active {
+      color: black;
+      background: white;
+      transform: translateY(-1px);
+    }
+
+    .generate-btn {
+      min-width: 190px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 0;
+      border-radius: 9999px;
+      padding: 14px 18px 14px 22px;
+      color: white;
+      background: linear-gradient(110deg, var(--violet-deep), var(--violet), var(--cyan));
+      box-shadow: 0 0 38px rgba(124,58,237,0.34), inset 0 1px 1px rgba(255,255,255,0.28);
+      font-weight: 700;
+      transition: transform 500ms var(--ease), box-shadow 500ms var(--ease), opacity 500ms var(--ease);
+    }
+
+    .generate-btn:hover {
+      transform: translateY(-2px) scale(1.015);
+      box-shadow: 0 0 58px rgba(6,182,212,0.28), 0 0 52px rgba(168,85,247,0.32), inset 0 1px 1px rgba(255,255,255,0.35);
+    }
+
+    .generate-btn:active {
+      transform: translateY(0) scale(0.985);
+    }
+
+    .generate-btn[disabled] {
+      cursor: not-allowed;
+      opacity: 0.55;
+      transform: none;
+      filter: saturate(0.35);
+    }
+
+    .generate-btn.loading {
+      animation: pulseGlow 1100ms var(--ease) infinite alternate;
+    }
+
+    .generate-btn .icon-bubble {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      display: grid;
+      place-items: center;
+      background: rgba(255,255,255,0.18);
+    }
+
+    .quota-pill {
+      position: fixed;
+      right: clamp(18px, 5vw, 64px);
+      top: 82px;
+      z-index: 45;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 14px;
+      border-radius: 9999px;
+      color: white;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .quota-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 18px var(--cyan);
+    }
+
+    .quota-pill.warning .quota-dot {
+      background: var(--amber);
+      box-shadow: 0 0 18px var(--amber);
+    }
+
+    .quota-pill.locked .quota-dot {
+      background: var(--danger);
+      box-shadow: 0 0 18px var(--danger);
+    }
+
+    .status-line {
+      min-height: 21px;
+      color: rgba(255,255,255,0.78);
+      font-size: 0.92rem;
+      text-align: left;
+    }
+
+    .status-line.error {
+      color: #fecaca;
+    }
+
+    .output-zone {
+      display: grid;
+      grid-template-columns: minmax(240px, 360px) 1fr;
+      gap: 18px;
+      align-items: stretch;
+      text-align: left;
+    }
+
+    .image-stage {
+      aspect-ratio: 1 / 1;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        linear-gradient(135deg, rgba(168,85,247,0.12), rgba(6,182,212,0.08)),
+        rgba(0,0,0,0.38);
+      position: relative;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+
+    .image-stage img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      opacity: 0;
+      transform: scale(1.04);
+      transition: opacity 700ms var(--ease), transform 900ms var(--ease);
+    }
+
+    .image-stage img.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .empty-state,
+    .loading-state {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      text-align: center;
+      color: rgba(255,255,255,0.68);
+    }
+
+    .empty-state span {
+      font-family: var(--heading);
+      font-style: italic;
+      font-size: clamp(2.1rem, 4vw, 3.4rem);
+      line-height: 0.9;
+      color: rgba(255,255,255,0.86);
+    }
+
+    .loading-state {
+      display: none;
+      overflow: hidden;
+    }
+
+    .loading-state.active {
+      display: grid;
+    }
+
+    .shimmer {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(110deg, transparent 0%, rgba(255,255,255,0.16) 18%, transparent 36%),
+        radial-gradient(circle at 40% 34%, rgba(168,85,247,0.34), transparent 32%),
+        radial-gradient(circle at 68% 60%, rgba(6,182,212,0.24), transparent 28%);
+      background-size: 220% 100%, 100% 100%, 100% 100%;
+      animation: shimmer 1200ms var(--ease) infinite;
+    }
+
+    .loading-message {
+      position: relative;
+      z-index: 2;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      color: white;
+      font-weight: 600;
+      background: rgba(0,0,0,0.32);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12);
+    }
+
+    .result-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 100%;
+      border-radius: 28px;
+      padding: 22px;
+      background: rgba(0,0,0,0.24);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+
+    .result-panel h2 {
+      margin: 0;
+      font-family: var(--heading);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(2.3rem, 5vw, 4.6rem);
+      line-height: 0.82;
+      letter-spacing: -0.045em;
+    }
+
+    .result-panel p {
+      margin: 12px 0 0;
+      color: rgba(255,255,255,0.74);
+      font-size: 0.98rem;
+      line-height: 1.42;
+      font-weight: 300;
+    }
+
+    .result-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .ghost-btn {
+      border: 0;
+      border-radius: 9999px;
+      padding: 11px 14px;
+      color: white;
+      background: rgba(255,255,255,0.06);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+      transition: transform 500ms var(--ease), background 500ms var(--ease);
+      font-weight: 600;
+    }
+
+    .ghost-btn:hover {
+      transform: translateY(-2px);
+      background: rgba(255,255,255,0.12);
+    }
+
+    .capabilities {
+      padding: 108px clamp(18px, 5vw, 80px) 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 44px;
+    }
+
+    .section-content {
+      position: relative;
+      z-index: 10;
+    }
+
+    .kicker {
+      margin: 0 0 18px;
+      color: rgba(255,255,255,0.78);
+      font-size: 0.92rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--heading);
+      font-style: italic;
+      font-weight: 400;
+      color: white;
+      font-size: clamp(4rem, 12vw, 8.8rem);
+      line-height: 0.78;
+      letter-spacing: -0.06em;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 52px;
+    }
+
+    .cap-card {
+      min-height: 320px;
+      border-radius: 26px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform: translateY(30px);
+      opacity: 0;
+      filter: blur(8px);
+    }
+
+    .cap-card.in-view,
+    .gallery-card.in-view {
+      animation: motionIn 850ms var(--ease) forwards;
+    }
+
+    .cap-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .cap-icon {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+    }
+
+    .cap-icon svg {
+      width: 24px;
+      height: 24px;
+      color: white;
+    }
+
+    .tag-stack {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: 72%;
+    }
+
+    .tag {
+      border-radius: 9999px;
+      padding: 6px 10px;
+      color: rgba(255,255,255,0.9);
+      font-size: 0.73rem;
+      white-space: nowrap;
+    }
+
+    .cap-card h3 {
+      margin: 0;
+      font-family: var(--heading);
+      font-style: italic;
+      font-weight: 400;
+      color: white;
+      font-size: clamp(2.25rem, 4vw, 3.4rem);
+      line-height: 0.86;
+      letter-spacing: -0.045em;
+    }
+
+    .cap-card p {
+      margin: 12px 0 0;
+      max-width: 33ch;
+      color: rgba(255,255,255,0.82);
+      font-size: 0.97rem;
+      line-height: 1.32;
+      font-weight: 300;
+    }
+
+    .gallery-section {
+      position: relative;
+      z-index: 10;
+      padding: 96px clamp(18px, 5vw, 80px) 80px;
+      background:
+        radial-gradient(circle at 72% 10%, rgba(168,85,247,0.12), transparent 30%),
+        linear-gradient(180deg, #000 0%, #050507 100%);
+    }
+
+    .gallery-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 30px;
+    }
+
+    .gallery-head p {
+      margin: 0;
+      max-width: 520px;
+      color: rgba(255,255,255,0.72);
+      line-height: 1.45;
+      font-weight: 300;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .gallery-card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border: 0;
+      padding: 0;
+      border-radius: 24px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.04);
+      transform: translateY(28px);
+      opacity: 0;
+      filter: blur(8px);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+    }
+
+    .gallery-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 900ms var(--ease);
+    }
+
+    .gallery-card:hover img {
+      transform: scale(1.08);
+    }
+
+    .gallery-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 16px;
+      color: white;
+      background: linear-gradient(180deg, transparent 25%, rgba(0,0,0,0.76) 100%);
+      opacity: 0;
+      transition: opacity 520ms var(--ease);
+      text-align: left;
+    }
+
+    .gallery-card:hover .gallery-overlay,
+    .gallery-card:focus-visible .gallery-overlay {
+      opacity: 1;
+    }
+
+    .gallery-prompt {
+      font-size: 0.94rem;
+      line-height: 1.15;
+      font-weight: 600;
+    }
+
+    .gallery-meta {
+      color: rgba(255,255,255,0.72);
+      font-size: 0.78rem;
+    }
+
+    .empty-gallery {
+      grid-column: 1 / -1;
+      min-height: 220px;
+      border-radius: 28px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 34px;
+      color: rgba(255,255,255,0.72);
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: rgba(0,0,0,0.74);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .modal.open {
+      display: grid;
+    }
+
+    .modal-card {
+      width: min(980px, 100%);
+      max-height: calc(100vh - 48px);
+      display: grid;
+      grid-template-columns: minmax(260px, 520px) 1fr;
+      gap: 18px;
+      border-radius: 32px;
+      padding: 10px;
+      overflow: auto;
+    }
+
+    .modal-card img {
+      width: 100%;
+      border-radius: 24px;
+      display: block;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+    }
+
+    .modal-info {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .modal-info h3 {
+      margin: 0;
+      font-family: var(--heading);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(2.6rem, 6vw, 5rem);
+      line-height: 0.82;
+      letter-spacing: -0.055em;
+    }
+
+    .modal-info p {
+      color: rgba(255,255,255,0.78);
+      line-height: 1.42;
+      font-weight: 300;
+    }
+
+    .close-modal {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 9999px;
+      color: white;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      z-index: 90;
+      padding: 12px 16px;
+      color: white;
+      border-radius: 9999px;
+      transform: translate(-50%, 24px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 460ms var(--ease), transform 460ms var(--ease);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    @keyframes typeLetter {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes revealSoft {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fillProgress {
+      to {
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes motionIn {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0);
+      }
+    }
+
+    @keyframes blurWord {
+      0% {
+        opacity: 0;
+        transform: translateY(50px);
+        filter: blur(10px);
+      }
+      50% {
+        opacity: 0.5;
+        transform: translateY(-5px);
+        filter: blur(5px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0);
+      }
+    }
+
+    @keyframes pulseGlow {
+      from {
+        box-shadow: 0 0 24px rgba(124,58,237,0.28), inset 0 1px 1px rgba(255,255,255,0.24);
+      }
+      to {
+        box-shadow: 0 0 64px rgba(6,182,212,0.34), 0 0 48px rgba(168,85,247,0.38), inset 0 1px 1px rgba(255,255,255,0.36);
+      }
+    }
+
+    @keyframes shimmer {
+      to {
+        background-position: -120% 0, center, center;
+      }
+    }
+
+    @media (max-width: 980px) {
+      .nav-pill a {
+        display: none;
+      }
+
+      .output-zone,
+      .modal-card {
+        grid-template-columns: 1fr;
+      }
+
+      .cards-grid,
+      .gallery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app-nav {
+        grid-template-columns: 48px 1fr;
+        padding: 0 14px;
+        gap: 8px;
+      }
+
+      .nav-spacer {
+        display: none;
+      }
+
+      .nav-pill {
+        justify-self: end;
+        padding: 4px;
+      }
+
+      .nav-cta {
+        width: 48px;
+        height: 48px;
+        justify-content: center;
+        padding: 0;
+        font-size: 0;
+      }
+
+      .quota-pill {
+        top: 24px;
+        left: 76px;
+        right: auto;
+        bottom: auto;
+        font-size: 0.78rem;
+        padding: 8px 10px;
+      }
+
+      .hero {
+        padding-top: 92px;
+      }
+
+      h1 {
+        max-width: 100%;
+        font-size: clamp(3.3rem, 15.5vw, 4.25rem);
+        line-height: 0.9;
+        letter-spacing: -0.035em;
+      }
+
+      .badge {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        text-align: left;
+        width: 100%;
+        max-width: calc(100vw - 32px);
+        font-size: 0.78rem;
+      }
+
+      .badge span {
+        flex: 1 1 220px;
+        min-width: 0;
+        white-space: normal;
+      }
+
+      .hero-subcopy {
+        font-size: 0.98rem;
+      }
+
+      .control-row,
+      .prompt-meta,
+      .gallery-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .prompt-meta span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .style-switcher {
+        width: 100%;
+        overflow-x: auto;
+      }
+
+      .generate-btn {
+        width: 100%;
+      }
+
+      .cards-grid,
+      .gallery-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .capabilities,
+      .gallery-section {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .tag-stack {
+        max-width: 62%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div id="intro" class="intro" aria-label="PixelMind intro">
+    <div class="intro-copy">
+      <h2 class="intro-title" id="introTitle">PixelMind</h2>
+      <p class="intro-tagline">Type a thought. Watch it become real.</p>
+    </div>
+    <div class="intro-progress" aria-hidden="true"><span></span></div>
+    <button class="skip-intro" id="skipIntro" type="button">Skip -></button>
+  </div>
+
+  <div class="page-shell">
+    <nav class="app-nav" aria-label="Primary navigation">
+      <a class="brand-orb liquid-glass" href="#generator" aria-label="PixelMind home">p</a>
+      <div class="nav-pill liquid-glass">
+        <a href="#generator">Generate</a>
+        <a href="#capabilities">Modes</a>
+        <a href="#gallery">Archive</a>
+        <a href="#gallery">History</a>
+        <button class="nav-cta" type="button" id="navGenerate">Create Image
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="nav-spacer"></div>
+    </nav>
+
+    <div class="quota-pill liquid-glass" id="quotaPill" aria-live="polite">
+      <span class="quota-dot"></span>
+      <span id="quotaText">3 / 3 remaining today</span>
+    </div>
+
+    <main>
+      <section class="section hero" id="generator">
+        <div class="video-field" aria-hidden="true">
+          <video class="fade-video hero-video" data-fading-video muted playsinline preload="auto">
+            <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260418_080021_d598092b-c4c2-4e53-8e46-94cf9064cd50.mp4" type="video/mp4">
+          </video>
+        </div>
+
+        <div class="hero-content">
+          <div class="badge liquid-glass motion-in delay-1">
+            <strong>New</strong>
+            <span>Studio-grade image generation in mock mode</span>
+          </div>
+
+          <h1 id="blurTitle" aria-label="PixelMind turns thought into imagery">PixelMind turns thought into imagery</h1>
+
+          <p class="hero-subcopy motion-in delay-2">
+            A cinematic playground for prompting, styling, saving, and revisiting generated worlds. The engine is mocked today, but the interface is ready for a real Hugging Face model tomorrow.
+          </p>
+
+          <form class="generator-shell liquid-glass motion-in delay-3" id="generatorForm">
+            <div class="generator-core">
+              <div class="prompt-bar">
+                <textarea id="promptInput" maxlength="280" placeholder="A lonely observatory floating above Saturn, cinematic lighting" aria-label="Image prompt"></textarea>
+                <div class="prompt-meta">
+                  <span id="styleHint">Style keywords will be appended when the real API is connected.</span>
+                  <span id="charCounter">0 / 280</span>
+                </div>
+              </div>
+
+              <div class="control-row">
+                <div class="style-switcher liquid-glass" aria-label="Visual style">
+                  <button class="style-option active" type="button" data-style="Realistic">Realistic</button>
+                  <button class="style-option" type="button" data-style="Anime">Anime</button>
+                  <button class="style-option" type="button" data-style="Sketch">Sketch</button>
+                </div>
+                <button class="generate-btn" id="generateBtn" type="submit">
+                  <span>Generate</span>
+                  <span class="icon-bubble">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="status-line" id="statusLine" aria-live="polite"></div>
+
+              <div class="output-zone">
+                <div class="image-stage" id="imageStage">
+                  <div class="empty-state" id="emptyState"><span>No image yet.<br>Write the portal.</span></div>
+                  <div class="loading-state" id="loadingState">
+                    <div class="shimmer"></div>
+                    <div class="loading-message" id="loadingMessage">Painting with light...</div>
+                  </div>
+                  <img id="resultImage" alt="Generated result" />
+                </div>
+
+                <aside class="result-panel liquid-glass">
+                  <div>
+                    <h2>Output chamber</h2>
+                    <p id="resultCopy">Your latest generated image appears here with working download, copy link, and archive storage. Mock images are saved exactly like real generations.</p>
+                  </div>
+                  <div class="result-actions">
+                    <button class="ghost-btn" id="downloadBtn" type="button" disabled>Download</button>
+                    <button class="ghost-btn" id="copyBtn" type="button" disabled>Copy link</button>
+                    <button class="ghost-btn" id="clearBtn" type="button">Clear gallery</button>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="section capabilities" id="capabilities">
+        <div class="video-field" aria-hidden="true">
+          <video class="fade-video full-video" data-fading-video muted playsinline preload="auto">
+            <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260418_094631_d30ab262-45ee-4b7d-99f3-5d5848c8ef13.mp4" type="video/mp4">
+          </video>
+        </div>
+
+        <div class="section-content">
+          <p class="kicker">// Capabilities</p>
+          <h2 class="section-title">Prompting<br>evolved</h2>
+          <div class="cards-grid">
+            <article class="cap-card liquid-glass reveal-card">
+              <div class="cap-top">
+                <div class="cap-icon liquid-glass">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h14q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21H5Zm1-4h12l-3.75-5-3 4L9 13l-3 4Z" fill="currentColor"/></svg>
+                </div>
+                <div class="tag-stack">
+                  <span class="tag liquid-glass">Realistic</span>
+                  <span class="tag liquid-glass">Cinematic</span>
+                  <span class="tag liquid-glass">Mock Ready</span>
+                  <span class="tag liquid-glass">512px</span>
+                </div>
+              </div>
+              <div>
+                <h3>Visual Styles</h3>
+                <p>Switch between realistic, anime, and sketch modes. Each one keeps style metadata and is ready to append model keywords when the real API is turned on.</p>
+              </div>
+            </article>
+
+            <article class="cap-card liquid-glass reveal-card">
+              <div class="cap-top">
+                <div class="cap-icon liquid-glass">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.47 5.76 10H20v8H4V6.47M22 4h-4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.89-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4Z" fill="currentColor"/></svg>
+                </div>
+                <div class="tag-stack">
+                  <span class="tag liquid-glass">LocalStorage</span>
+                  <span class="tag liquid-glass">Prompts</span>
+                  <span class="tag liquid-glass">Timestamps</span>
+                  <span class="tag liquid-glass">Expand</span>
+                </div>
+              </div>
+              <div>
+                <h3>Archive Grid</h3>
+                <p>Every mock generation is stored with the prompt, style, timestamp, and image URL. The gallery behaves like a real creative history from day one.</p>
+              </div>
+            </article>
+
+            <article class="cap-card liquid-glass reveal-card">
+              <div class="cap-top">
+                <div class="cap-icon liquid-glass">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1Zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7Z" fill="currentColor"/></svg>
+                </div>
+                <div class="tag-stack">
+                  <span class="tag liquid-glass">3 / Day</span>
+                  <span class="tag liquid-glass">Countdown</span>
+                  <span class="tag liquid-glass">Amber</span>
+                  <span class="tag liquid-glass">Locked</span>
+                </div>
+              </div>
+              <div>
+                <h3>Quota Logic</h3>
+                <p>Usage resets after 24 hours. The counter shifts from calm cyan to amber to locked red, with a live countdown when the daily limit is reached.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="gallery-section" id="gallery">
+        <div class="gallery-head">
+          <div>
+            <p class="kicker">// Generation archive</p>
+            <h2 class="section-title">Saved<br>visions</h2>
+          </div>
+          <p>Click any image to expand it. Hover cards to reveal the original prompt, selected style, and generation time.</p>
+        </div>
+        <div class="gallery-grid" id="galleryGrid" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal" id="imageModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Expanded generated image">
+    <button class="close-modal" id="closeModal" type="button" aria-label="Close expanded image">x</button>
+    <div class="modal-card liquid-glass-strong">
+      <img id="modalImage" alt="Expanded generated result" />
+      <div class="modal-info">
+        <div>
+          <h3 id="modalStyle">Generated vision</h3>
+          <p id="modalPrompt"></p>
+          <p id="modalTime"></p>
+        </div>
+        <div class="result-actions">
+          <button class="ghost-btn" id="modalDownload" type="button">Download</button>
+          <button class="ghost-btn" id="modalCopy" type="button">Copy link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast liquid-glass" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const CONFIG = {
+      apiKey: "",           // paste Hugging Face API key here when ready
+      mockMode: true,       // true = use placeholder images, false = call real API
+      dailyLimit: 3,
+      model: "stabilityai/stable-diffusion-xl-base-1.0"
+    };
+
+    const STYLE_KEYWORDS = {
+      Realistic: "photorealistic, cinematic lighting, high detail, natural textures",
+      Anime: "anime key visual, expressive linework, vibrant color, detailed background",
+      Sketch: "graphite sketch, concept art, hand-drawn texture, monochrome study"
+    };
+
+    const STORAGE = {
+      quota: "pixelmind.quota.v1",
+      gallery: "pixelmind.gallery.v1"
+    };
+
+    const loadingMessages = [
+      "Painting with light...",
+      "Convincing the AI...",
+      "Summoning pixels...",
+      "Almost there...",
+      "Dreaming in color..."
+    ];
+
+    const promptExamples = [
+      "A lone astronaut finding a glowing forest under Europa's ice",
+      "A neon ramen shop on the edge of a black hole",
+      "A glass cathedral orbiting a purple gas giant",
+      "A hacker studio filled with floating holographic paintings",
+      "A desert rover discovering an ancient machine sunrise"
+    ];
+
+    const state = {
+      selectedStyle: "Realistic",
+      currentImage: null,
+      loadingTimer: null,
+      placeholderTimer: null,
+      countdownTimer: null,
+      modalItem: null
+    };
+
+    const els = {
+      intro: document.getElementById("intro"),
+      introTitle: document.getElementById("introTitle"),
+      skipIntro: document.getElementById("skipIntro"),
+      blurTitle: document.getElementById("blurTitle"),
+      form: document.getElementById("generatorForm"),
+      prompt: document.getElementById("promptInput"),
+      charCounter: document.getElementById("charCounter"),
+      styleHint: document.getElementById("styleHint"),
+      styleButtons: Array.from(document.querySelectorAll(".style-option")),
+      generateBtn: document.getElementById("generateBtn"),
+      quotaPill: document.getElementById("quotaPill"),
+      quotaText: document.getElementById("quotaText"),
+      status: document.getElementById("statusLine"),
+      loadingState: document.getElementById("loadingState"),
+      loadingMessage: document.getElementById("loadingMessage"),
+      emptyState: document.getElementById("emptyState"),
+      resultImage: document.getElementById("resultImage"),
+      resultCopy: document.getElementById("resultCopy"),
+      downloadBtn: document.getElementById("downloadBtn"),
+      copyBtn: document.getElementById("copyBtn"),
+      clearBtn: document.getElementById("clearBtn"),
+      navGenerate: document.getElementById("navGenerate"),
+      galleryGrid: document.getElementById("galleryGrid"),
+      modal: document.getElementById("imageModal"),
+      closeModal: document.getElementById("closeModal"),
+      modalImage: document.getElementById("modalImage"),
+      modalStyle: document.getElementById("modalStyle"),
+      modalPrompt: document.getElementById("modalPrompt"),
+      modalTime: document.getElementById("modalTime"),
+      modalDownload: document.getElementById("modalDownload"),
+      modalCopy: document.getElementById("modalCopy"),
+      toast: document.getElementById("toast")
+    };
+
+    function init() {
+      prepareIntro();
+      setupParticles();
+      setupFadingVideos();
+      setupBlurTitle();
+      setupPromptPlaceholder();
+      setupRevealObserver();
+      bindEvents();
+      renderQuota();
+      renderGallery();
+    }
+
+    function prepareIntro() {
+      els.introTitle.innerHTML = "PixelMind".split("").map((letter, index) => {
+        return `<span style="animation-delay:${index * 95}ms">${letter}</span>`;
+      }).join("");
+
+      if (sessionStorage.getItem("pixelmind.introPlayed") === "true") {
+        els.intro.remove();
+        return;
+      }
+
+      const finishIntro = () => {
+        sessionStorage.setItem("pixelmind.introPlayed", "true");
+        els.intro.classList.add("hidden");
+        window.setTimeout(() => els.intro.remove(), 1100);
+      };
+
+      const introTimer = window.setTimeout(finishIntro, 2850);
+      els.skipIntro.addEventListener("click", () => {
+        window.clearTimeout(introTimer);
+        finishIntro();
+      });
+    }
+
+    function setupBlurTitle() {
+      const words = els.blurTitle.textContent.trim().split(" ");
+      els.blurTitle.innerHTML = words.map((word, index) => {
+        return `<span class="blur-word" style="animation-delay:${index * 100}ms">${word}</span>`;
+      }).join("");
+
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            els.blurTitle.querySelectorAll(".blur-word").forEach(word => word.classList.add("active"));
+            observer.disconnect();
+          }
+        });
+      }, { threshold: 0.1 });
+      observer.observe(els.blurTitle);
+    }
+
+    function setupPromptPlaceholder() {
+      let index = 0;
+      els.prompt.placeholder = promptExamples[index];
+      state.placeholderTimer = window.setInterval(() => {
+        index = (index + 1) % promptExamples.length;
+        els.prompt.placeholder = promptExamples[index];
+      }, 3200);
+    }
+
+    function setupRevealObserver() {
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in-view");
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+
+      document.querySelectorAll(".reveal-card").forEach(card => observer.observe(card));
+    }
+
+    function setupFadingVideos() {
+      document.querySelectorAll("[data-fading-video]").forEach(video => {
+        const FADE_MS = 500;
+        const FADE_OUT_LEAD = 0.55;
+        let rafId = null;
+        let fadingOut = false;
+
+        const fadeTo = (target, duration) => {
+          if (rafId) cancelAnimationFrame(rafId);
+          const start = Number.parseFloat(video.style.opacity || "0") || 0;
+          const startedAt = performance.now();
+
+          const step = now => {
+            const progress = Math.min((now - startedAt) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            video.style.opacity = String(start + (target - start) * eased);
+            if (progress < 1) {
+              rafId = requestAnimationFrame(step);
+            }
+          };
+
+          rafId = requestAnimationFrame(step);
+        };
+
+        const handleLoaded = () => {
+          video.style.opacity = "0";
+          video.play().catch(() => {});
+          fadeTo(1, FADE_MS);
+        };
+
+        const handleTimeUpdate = () => {
+          if (!video.duration) return;
+          const remaining = video.duration - video.currentTime;
+          if (!fadingOut && remaining <= FADE_OUT_LEAD && remaining > 0) {
+            fadingOut = true;
+            fadeTo(0, FADE_MS);
+          }
+        };
+
+        const handleEnded = () => {
+          video.style.opacity = "0";
+          window.setTimeout(() => {
+            video.currentTime = 0;
+            fadingOut = false;
+            video.play().catch(() => {});
+            fadeTo(1, FADE_MS);
+          }, 100);
+        };
+
+        video.addEventListener("loadeddata", handleLoaded);
+        video.addEventListener("timeupdate", handleTimeUpdate);
+        video.addEventListener("ended", handleEnded);
+        video.loop = false;
+        video.load();
+      });
+    }
+
+    function bindEvents() {
+      els.prompt.addEventListener("input", () => {
+        els.charCounter.textContent = `${els.prompt.value.length} / 280`;
+        if (els.status.classList.contains("error")) setStatus("");
+      });
+
+      els.styleButtons.forEach(button => {
+        button.addEventListener("click", () => {
+          state.selectedStyle = button.dataset.style;
+          els.styleButtons.forEach(item => item.classList.toggle("active", item === button));
+          els.styleHint.textContent = `${state.selectedStyle}: ${STYLE_KEYWORDS[state.selectedStyle]}`;
+        });
+      });
+
+      els.form.addEventListener("submit", event => {
+        event.preventDefault();
+        generateImage();
+      });
+
+      els.navGenerate.addEventListener("click", () => {
+        document.getElementById("generator").scrollIntoView({ behavior: "smooth" });
+        window.setTimeout(() => els.prompt.focus(), 420);
+      });
+
+      els.downloadBtn.addEventListener("click", () => {
+        if (state.currentImage) downloadImage(state.currentImage);
+      });
+
+      els.copyBtn.addEventListener("click", () => {
+        if (state.currentImage) copyImageLink(state.currentImage.url);
+      });
+
+      els.clearBtn.addEventListener("click", () => {
+        localStorage.removeItem(STORAGE.gallery);
+        renderGallery();
+        showToast("Gallery cleared.");
+      });
+
+      els.closeModal.addEventListener("click", closeModal);
+      els.modal.addEventListener("click", event => {
+        if (event.target === els.modal) closeModal();
+      });
+
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && els.modal.classList.contains("open")) closeModal();
+      });
+
+      els.modalDownload.addEventListener("click", () => {
+        if (state.modalItem) downloadImage(state.modalItem);
+      });
+
+      els.modalCopy.addEventListener("click", () => {
+        if (state.modalItem) copyImageLink(state.modalItem.url);
+      });
+    }
+
+    async function generateImage() {
+      const prompt = els.prompt.value.trim();
+      const quota = getQuota();
+
+      if (!prompt) {
+        setStatus("Empty prompt: give PixelMind a thought to translate.", true);
+        els.prompt.focus();
+        return;
+      }
+
+      if (quota.used >= CONFIG.dailyLimit) {
+        setStatus("Quota exceeded: the generator is locked until the countdown resets.", true);
+        renderQuota();
+        return;
+      }
+
+      setLoading(true);
+      cycleLoadingMessages();
+      setStatus("Rendering a new image through the mock pipeline...");
+
+      try {
+        const result = await requestImage(prompt, state.selectedStyle);
+        const item = {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+          prompt,
+          style: state.selectedStyle,
+          keywords: STYLE_KEYWORDS[state.selectedStyle],
+          url: result.url,
+          timestamp: new Date().toISOString()
+        };
+
+        saveGalleryItem(item);
+        incrementQuota();
+        showResult(item);
+        renderGallery();
+        renderQuota();
+        setStatus("Generated and saved to your archive.");
+      } catch (error) {
+        const message = normalizeError(error);
+        setStatus(message, true);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function requestImage(prompt, style) {
+      const finalPrompt = `${prompt}, ${STYLE_KEYWORDS[style]}`;
+
+      if (CONFIG.mockMode) {
+        await wait(3000);
+        const randomId = Math.floor(Math.random() * 100000);
+        return {
+          url: `https://picsum.photos/512/512?random=${randomId}`,
+          prompt: finalPrompt
+        };
+      }
+
+      /*
+        TODO: replace with real API call
+
+        This is where the Hugging Face request belongs when mockMode is false.
+        1. Paste your Hugging Face token into CONFIG.apiKey.
+        2. Set CONFIG.mockMode = false.
+        3. Keep finalPrompt so the selected visual style is appended automatically.
+
+        const response = await fetch(
+          `https://api-inference.huggingface.co/models/${CONFIG.model}`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${CONFIG.apiKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              inputs: finalPrompt,
+              options: { wait_for_model: true }
+            })
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(response.status >= 500 ? "API_DOWN" : "NETWORK_FAILURE");
+        }
+
+        const imageBlob = await response.blob();
+        return {
+          url: URL.createObjectURL(imageBlob),
+          prompt: finalPrompt
+        };
+      */
+
+      throw new Error("API_DOWN");
+    }
+
+    function setLoading(isLoading) {
+      els.generateBtn.disabled = isLoading;
+      els.generateBtn.classList.toggle("loading", isLoading);
+      els.generateBtn.querySelector("span").textContent = isLoading ? "Generating" : "Generate";
+      els.loadingState.classList.toggle("active", isLoading);
+      els.emptyState.style.display = isLoading || state.currentImage ? "none" : "grid";
+
+      if (!isLoading && state.loadingTimer) {
+        window.clearInterval(state.loadingTimer);
+        state.loadingTimer = null;
+      }
+    }
+
+    function cycleLoadingMessages() {
+      let index = Math.floor(Math.random() * loadingMessages.length);
+      els.loadingMessage.textContent = loadingMessages[index];
+      state.loadingTimer = window.setInterval(() => {
+        index = (index + 1) % loadingMessages.length;
+        els.loadingMessage.textContent = loadingMessages[index];
+      }, 720);
+    }
+
+    function showResult(item) {
+      state.currentImage = item;
+      els.resultImage.classList.remove("visible");
+      els.resultImage.src = item.url;
+      els.resultImage.onload = () => els.resultImage.classList.add("visible");
+      els.emptyState.style.display = "none";
+      els.downloadBtn.disabled = false;
+      els.copyBtn.disabled = false;
+      els.resultCopy.textContent = `"${item.prompt}" rendered in ${item.style} mode and archived at ${formatDate(item.timestamp)}.`;
+    }
+
+    function getQuota() {
+      const now = Date.now();
+      const raw = localStorage.getItem(STORAGE.quota);
+      let quota = raw ? JSON.parse(raw) : null;
+
+      if (!quota || !quota.resetAt || now >= quota.resetAt) {
+        quota = {
+          used: 0,
+          resetAt: now + 24 * 60 * 60 * 1000
+        };
+        localStorage.setItem(STORAGE.quota, JSON.stringify(quota));
+      }
+
+      return quota;
+    }
+
+    function incrementQuota() {
+      const quota = getQuota();
+      quota.used += 1;
+      localStorage.setItem(STORAGE.quota, JSON.stringify(quota));
+    }
+
+    function renderQuota() {
+      const quota = getQuota();
+      const remaining = Math.max(CONFIG.dailyLimit - quota.used, 0);
+      els.quotaPill.classList.toggle("warning", remaining === 1);
+      els.quotaPill.classList.toggle("locked", remaining === 0);
+
+      if (state.countdownTimer) {
+        window.clearInterval(state.countdownTimer);
+        state.countdownTimer = null;
+      }
+
+      if (remaining === 0) {
+        const updateCountdown = () => {
+          els.quotaText.textContent = `Locked - resets in ${formatCountdown(quota.resetAt - Date.now())}`;
+        };
+        updateCountdown();
+        state.countdownTimer = window.setInterval(updateCountdown, 1000);
+      } else {
+        els.quotaText.textContent = `${remaining} / ${CONFIG.dailyLimit} remaining today`;
+      }
+    }
+
+    function saveGalleryItem(item) {
+      const gallery = getGallery();
+      gallery.unshift(item);
+      localStorage.setItem(STORAGE.gallery, JSON.stringify(gallery.slice(0, 24)));
+    }
+
+    function getGallery() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE.gallery) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function renderGallery() {
+      const gallery = getGallery();
+
+      if (!gallery.length) {
+        els.galleryGrid.innerHTML = `
+          <div class="empty-gallery liquid-glass">
+            <div>
+              <strong>No saved visions yet.</strong><br>
+              Generate an image above and it will land here with its prompt, style, and timestamp.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      els.galleryGrid.innerHTML = gallery.map(item => `
+        <button class="gallery-card reveal-card" type="button" data-id="${item.id}" aria-label="Open generated image from ${escapeHtml(item.style)} mode">
+          <img src="${item.url}" alt="${escapeHtml(item.prompt)}" loading="lazy">
+          <span class="gallery-overlay">
+            <span class="gallery-prompt">${escapeHtml(item.prompt)}</span>
+            <span class="gallery-meta">${escapeHtml(item.style)} / ${formatDate(item.timestamp)}</span>
+          </span>
+        </button>
+      `).join("");
+
+      els.galleryGrid.querySelectorAll(".gallery-card").forEach((card, index) => {
+        window.setTimeout(() => card.classList.add("in-view"), index * 80);
+        card.addEventListener("click", () => {
+          const item = getGallery().find(entry => entry.id === card.dataset.id);
+          if (item) openModal(item);
+        });
+      });
+    }
+
+    function openModal(item) {
+      state.modalItem = item;
+      els.modalImage.src = item.url;
+      els.modalStyle.textContent = `${item.style} vision`;
+      els.modalPrompt.textContent = item.prompt;
+      els.modalTime.textContent = `Generated ${formatDate(item.timestamp)} with keywords: ${item.keywords}.`;
+      els.modal.classList.add("open");
+      els.modal.setAttribute("aria-hidden", "false");
+      document.body.classList.add("modal-open");
+    }
+
+    function closeModal() {
+      els.modal.classList.remove("open");
+      els.modal.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("modal-open");
+      state.modalItem = null;
+    }
+
+    async function downloadImage(item) {
+      try {
+        const response = await fetch(item.url);
+        if (!response.ok) throw new Error("NETWORK_FAILURE");
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = `pixelmind-${item.style.toLowerCase()}-${Date.now()}.jpg`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(objectUrl);
+        showToast("Download started.");
+      } catch {
+        window.open(item.url, "_blank", "noopener,noreferrer");
+        showToast("Download fallback opened the image in a new tab.");
+      }
+    }
+
+    async function copyImageLink(url) {
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("Image link copied.");
+      } catch {
+        setStatus("Network failure: clipboard permission was blocked, so the link could not be copied.", true);
+      }
+    }
+
+    function setStatus(message, isError = false) {
+      els.status.textContent = message;
+      els.status.classList.toggle("error", isError);
+    }
+
+    function normalizeError(error) {
+      if (error.message === "API_DOWN") return "API down: Hugging Face did not return an image. Try mock mode or retry later.";
+      if (error.message === "NETWORK_FAILURE") return "Network failure: the request could not complete. Check your connection and try again.";
+      return "Network failure: something interrupted the generation request.";
+    }
+
+    function wait(ms) {
+      return new Promise(resolve => window.setTimeout(resolve, ms));
+    }
+
+    function formatDate(iso) {
+      return new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      }).format(new Date(iso));
+    }
+
+    function formatCountdown(ms) {
+      const totalSeconds = Math.max(Math.floor(ms / 1000), 0);
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function showToast(message) {
+      els.toast.textContent = message;
+      els.toast.classList.add("show");
+      window.setTimeout(() => els.toast.classList.remove("show"), 2200);
+    }
+
+    function setupParticles() {
+      const canvas = document.getElementById("particleCanvas");
+      const ctx = canvas.getContext("2d");
+      const pointer = { x: 0.5, y: 0.5 };
+      let particles = [];
+
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = window.innerWidth * dpr;
+        canvas.height = window.innerHeight * dpr;
+        canvas.style.width = `${window.innerWidth}px`;
+        canvas.style.height = `${window.innerHeight}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = Math.min(90, Math.max(38, Math.floor(window.innerWidth / 18)));
+        particles = Array.from({ length: count }, () => ({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          vx: (Math.random() - 0.5) * 0.12,
+          vy: (Math.random() - 0.5) * 0.12,
+          size: Math.random() * 1.8 + 0.35,
+          alpha: Math.random() * 0.52 + 0.18
+        }));
+      };
+
+      const draw = () => {
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        const driftX = (pointer.x - 0.5) * 0.18;
+        const driftY = (pointer.y - 0.5) * 0.18;
+
+        particles.forEach(particle => {
+          particle.x += particle.vx + driftX;
+          particle.y += particle.vy + driftY;
+
+          if (particle.x < -10) particle.x = window.innerWidth + 10;
+          if (particle.x > window.innerWidth + 10) particle.x = -10;
+          if (particle.y < -10) particle.y = window.innerHeight + 10;
+          if (particle.y > window.innerHeight + 10) particle.y = -10;
+
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${particle.alpha})`;
+          ctx.shadowBlur = 14;
+          ctx.shadowColor = "rgba(168,85,247,0.55)";
+          ctx.fill();
+        });
+
+        requestAnimationFrame(draw);
+      };
+
+      window.addEventListener("resize", resize);
+      window.addEventListener("pointermove", event => {
+        pointer.x = event.clientX / window.innerWidth;
+        pointer.y = event.clientY / window.innerHeight;
+      });
+
+      resize();
+      draw();
+    }
+
+    init();
+  </script>
+</body>
+</html>
