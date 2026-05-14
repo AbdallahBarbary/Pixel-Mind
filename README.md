@@ -41,21 +41,3 @@ To connect the real API:
 
 The selected style is already appended to the prompt through `STYLE_KEYWORDS`, so Realistic, Anime, and Sketch modes will carry through to the real model.
 
-## Deploy To GitHub Pages
-
-1. Create a GitHub repository.
-2. Upload `index.html` and `README.md`.
-3. Go to **Settings > Pages**.
-4. Set the source to your main branch.
-5. Open the published Pages URL after GitHub finishes deployment.
-
-## Reset Local Demo Data
-
-The app stores quota and gallery data locally in your browser. To reset it, open DevTools Console and run:
-
-```js
-localStorage.removeItem("pixelmind.quota.v1");
-localStorage.removeItem("pixelmind.gallery.v1");
-sessionStorage.removeItem("pixelmind.introPlayed");
-location.reload();
-```
